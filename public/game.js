@@ -7,16 +7,21 @@ const hpBar = document.getElementById('hp-bar');
 const hpText = document.getElementById('hp-text');
 const scoreText = document.getElementById('score-text');
 const progressText = document.getElementById('progress-text');
+const streakText = document.getElementById('streak-text');
 const overlay = document.getElementById('overlay');
 const overlayTitle = document.getElementById('overlay-title');
 const overlayMsg = document.getElementById('overlay-msg');
 const startBtn = document.getElementById('start-btn');
 const MAX_HP = 5;
+const STREAK_HEAL_THRESHOLD = 5;
 let hp = MAX_HP;
 let score = 0;
 let currentIndex = 0;
 let questions = [];
 let isLocked = false;
+let consecutiveCorrect = 0;
+let totalHeals = 0;
+let healFlash = 0;
 let particles = [];
 let warrior;
 let monster;
@@ -226,6 +231,13 @@ function drawDamageFlash() {
         damageFlash--;
     }
 }
+function drawHealFlash() {
+    if (healFlash > 0) {
+        ctx.fillStyle = `rgba(46, 204, 113, ${healFlash / 20})`;
+        ctx.fillRect(0, 0, canvas.clientWidth, canvas.clientHeight);
+        healFlash--;
+    }
+}
 function update() {
     animFrame++;
     if (monster.alive && !monster.dying) {
@@ -258,18 +270,24 @@ function draw() {
     drawMonster();
     drawParticles();
     drawDamageFlash();
+    drawHealFlash();
 }
 function gameLoop() {
     update();
     draw();
     requestAnimationFrame(gameLoop);
 }
-function updateHUD() {
+function updateHUD(healed = false) {
     const pct = (hp / MAX_HP) * 100;
     hpBar.style.width = pct + '%';
     hpText.textContent = `❤️ ${hp} / ${MAX_HP}`;
     scoreText.textContent = `🏆 ${score}`;
     progressText.textContent = `${currentIndex} / ${questions.length}`;
+    streakText.textContent = `🔥 ${consecutiveCorrect} / ${STREAK_HEAL_THRESHOLD}`;
+    if (healed) {
+        hpBar.classList.add('heal-pulse');
+        setTimeout(() => hpBar.classList.remove('heal-pulse'), 600);
+    }
 }
 function showQuestion() {
     if (currentIndex >= questions.length) {
@@ -301,6 +319,9 @@ async function startGame() {
     hp = MAX_HP;
     score = 0;
     currentIndex = 0;
+    consecutiveCorrect = 0;
+    totalHeals = 0;
+    healFlash = 0;
     particles = [];
     damageFlash = 0;
     initPositions();
@@ -315,17 +336,18 @@ async function startGame() {
         startBtn.textContent = '重试';
         return;
     }
+    updateHUD();
     showQuestion();
 }
 function endGame() {
     overlay.classList.remove('hidden');
     if (hp <= 0) {
         overlayTitle.textContent = '💀 勇士倒下了';
-        overlayMsg.textContent = `最终得分：${score}  |  已答：${currentIndex} 题`;
+        overlayMsg.textContent = `最终得分：${score}  |  已答：${currentIndex} 题  |  生命恢复：${totalHeals} 次`;
     }
     else {
         overlayTitle.textContent = '🎉 通关！';
-        overlayMsg.textContent = `全部 ${questions.length} 题完成！得分：${score}`;
+        overlayMsg.textContent = `全部 ${questions.length} 题完成！得分：${score}  |  生命恢复：${totalHeals} 次`;
     }
     startBtn.textContent = '再来一局';
 }
@@ -347,6 +369,7 @@ function handleAnswer(idx) {
     });
     if (correct) {
         score += 10;
+        consecutiveCorrect++;
         warrior.swinging = true;
         warrior.swingTimer = 0;
         monster.hitFlash = 8;
@@ -357,21 +380,35 @@ function handleAnswer(idx) {
             spawnParticles(monster.x, monster.y - 10, 25, '#e74c3c');
             spawnParticles(monster.x, monster.y - 10, 10, '#f5c542');
         }, 200);
+        if (consecutiveCorrect >= STREAK_HEAL_THRESHOLD && hp < MAX_HP) {
+            hp++;
+            totalHeals++;
+            consecutiveCorrect = 0;
+            healFlash = 20;
+            spawnParticles(warrior.x, warrior.y - 20, 20, '#2ecc71');
+            spawnParticles(warrior.x, warrior.y - 20, 10, '#82e0aa');
+            updateHUD(true);
+        }
+        else {
+            updateHUD();
+        }
     }
     else {
+        consecutiveCorrect = 0;
         hp--;
         damageFlash = 15;
         spawnParticles(warrior.x, warrior.y - 20, 15, '#e74c3c');
         if (hp <= 0) {
+            updateHUD();
             setTimeout(() => {
                 isLocked = true;
                 endGame();
             }, 800);
             return;
         }
+        updateHUD();
     }
     currentIndex++;
-    updateHUD();
     setTimeout(() => {
         showQuestion();
     }, correct ? 800 : 1000);

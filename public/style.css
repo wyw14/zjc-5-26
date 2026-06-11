@@ -46,12 +46,26 @@ html, body {
   border-radius: 8px;
 }
 
-#hp-text, #score-text, #progress-text {
+#hp-bar.heal-pulse {
+  animation: healPulse 0.6s ease;
+}
+
+@keyframes healPulse {
+  0%   { background: linear-gradient(90deg, #e74c3c, #ff6b6b); box-shadow: none; }
+  30%  { background: linear-gradient(90deg, #2ecc71, #82e0aa); box-shadow: 0 0 12px #2ecc71; }
+  100% { background: linear-gradient(90deg, #e74c3c, #ff6b6b); box-shadow: none; }
+}
+
+#hp-text, #score-text, #progress-text, #streak-text {
   font-size: 14px;
   white-space: nowrap;
 }
 
 #score-text { margin-left: auto; }
+
+#streak-text {
+  color: #f5c542;
+}
 
 #game-canvas {
   flex: 1;
